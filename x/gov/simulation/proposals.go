@@ -10,9 +10,11 @@ import (
 )
 
 // OpWeightSubmitTextProposal app params key for text proposal
+// will be removed in the future
 const OpWeightSubmitTextProposal = "op_weight_submit_text_proposal"
 
 // ProposalMsgs defines the module weighted proposals' contents
+// will be removed in the future
 func ProposalMsgs() []simtypes.WeightedProposalMsg {
 	return []simtypes.WeightedProposalMsg{
 		simulation.NewWeightedProposalMsg(
@@ -25,13 +27,14 @@ func ProposalMsgs() []simtypes.WeightedProposalMsg {
 
 // SimulateTextProposal returns a random text proposal content.
 // A text proposal is a proposal that contains no msgs.
+// will be removed in the future
 func SimulateTextProposal(r *rand.Rand, _ sdk.Context, _ []simtypes.Account) sdk.Msg {
 	return nil
 }
 
 // ProposalContents defines the module weighted proposals' contents
 //
-//nolint:staticcheck
+//nolint:staticcheck // used for legacy testing
 func ProposalContents() []simtypes.WeightedProposalContent {
 	return []simtypes.WeightedProposalContent{
 		simulation.NewWeightedProposalContent(
@@ -44,7 +47,7 @@ func ProposalContents() []simtypes.WeightedProposalContent {
 
 // SimulateTextProposalContent returns a random text proposal content.
 //
-//nolint:staticcheck
+//nolint:staticcheck // used for legacy testing
 func SimulateLegacyTextProposalContent(r *rand.Rand, _ sdk.Context, _ []simtypes.Account) simtypes.Content {
 	return v1beta1.NewTextProposal(
 		simtypes.RandStringOfLength(r, 140),

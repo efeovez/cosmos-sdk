@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"cosmossdk.io/math"
+
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	paramtypes "github.com/cosmos/cosmos-sdk/x/params/types"
 )
@@ -25,7 +26,7 @@ func ParamKeyTable() paramtypes.KeyTable {
 	)
 }
 
-func validateDepositParams(i interface{}) error {
+func validateDepositParams(i any) error {
 	v, ok := i.(DepositParams)
 	if !ok {
 		return fmt.Errorf("invalid parameter type: %T", i)
@@ -41,13 +42,13 @@ func validateDepositParams(i interface{}) error {
 	return nil
 }
 
-func validateTallyParams(i interface{}) error {
+func validateTallyParams(i any) error {
 	v, ok := i.(TallyParams)
 	if !ok {
 		return fmt.Errorf("invalid parameter type: %T", i)
 	}
 
-	quorum, err := sdk.NewDecFromStr(v.Quorum)
+	quorum, err := math.LegacyNewDecFromStr(v.Quorum)
 	if err != nil {
 		return fmt.Errorf("invalid quorum string: %w", err)
 	}
@@ -58,7 +59,7 @@ func validateTallyParams(i interface{}) error {
 		return fmt.Errorf("quorom too large: %s", v)
 	}
 
-	threshold, err := sdk.NewDecFromStr(v.Threshold)
+	threshold, err := math.LegacyNewDecFromStr(v.Threshold)
 	if err != nil {
 		return fmt.Errorf("invalid threshold string: %w", err)
 	}
@@ -69,7 +70,7 @@ func validateTallyParams(i interface{}) error {
 		return fmt.Errorf("vote threshold too large: %s", v)
 	}
 
-	vetoThreshold, err := sdk.NewDecFromStr(v.VetoThreshold)
+	vetoThreshold, err := math.LegacyNewDecFromStr(v.VetoThreshold)
 	if err != nil {
 		return fmt.Errorf("invalid vetoThreshold string: %w", err)
 	}
@@ -83,7 +84,7 @@ func validateTallyParams(i interface{}) error {
 	return nil
 }
 
-func validateVotingParams(i interface{}) error {
+func validateVotingParams(i any) error {
 	v, ok := i.(VotingParams)
 	if !ok {
 		return fmt.Errorf("invalid parameter type: %T", i)

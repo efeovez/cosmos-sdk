@@ -1,16 +1,22 @@
 package keeper_test
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 	"time"
 
-	"github.com/cometbft/cometbft/libs/log"
-	tmproto "github.com/cometbft/cometbft/proto/tendermint/types"
 	"github.com/stretchr/testify/suite"
 
+	"cosmossdk.io/core/header"
+	"cosmossdk.io/log"
+	storetypes "cosmossdk.io/store/types"
+	"cosmossdk.io/x/upgrade"
+	"cosmossdk.io/x/upgrade/keeper"
+	"cosmossdk.io/x/upgrade/types"
+
 	"github.com/cosmos/cosmos-sdk/baseapp"
-	storetypes "github.com/cosmos/cosmos-sdk/store/types"
+	"github.com/cosmos/cosmos-sdk/runtime"
 	"github.com/cosmos/cosmos-sdk/testutil"
 	simtestutil "github.com/cosmos/cosmos-sdk/testutil/sims"
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -18,9 +24,6 @@ import (
 	moduletestutil "github.com/cosmos/cosmos-sdk/types/module/testutil"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	govtypes "github.com/cosmos/cosmos-sdk/x/gov/types"
-	"github.com/cosmos/cosmos-sdk/x/upgrade"
-	"github.com/cosmos/cosmos-sdk/x/upgrade/keeper"
-	"github.com/cosmos/cosmos-sdk/x/upgrade/types"
 )
 
 type KeeperTestSuite struct {
@@ -38,9 +41,10 @@ type KeeperTestSuite struct {
 
 func (s *KeeperTestSuite) SetupTest() {
 	s.encCfg = moduletestutil.MakeTestEncodingConfig(upgrade.AppModuleBasic{})
-	key := sdk.NewKVStoreKey(types.StoreKey)
+	key := storetypes.NewKVStoreKey(types.StoreKey)
+	storeService := runtime.NewKVStoreService(key)
 	s.key = key
-	testCtx := testutil.DefaultContextWithDB(s.T(), key, sdk.NewTransientStoreKey("transient_test"))
+	testCtx := testutil.DefaultContextWithDB(s.T(), key, storetypes.NewTransientStoreKey("transient_test"))
 
 	s.baseApp = baseapp.NewBaseApp(
 		"upgrade",
@@ -52,7 +56,7 @@ func (s *KeeperTestSuite) SetupTest() {
 	skipUpgradeHeights := make(map[int64]bool)
 
 	homeDir := filepath.Join(s.T().TempDir(), "x_upgrade_keeper_test")
-	s.upgradeKeeper = keeper.NewKeeper(skipUpgradeHeights, key, s.encCfg.Codec, homeDir, nil, authtypes.NewModuleAddress(govtypes.ModuleName).String())
+	s.upgradeKeeper = keeper.NewKeeper(skipUpgradeHeights, storeService, s.encCfg.Codec, homeDir, nil, authtypes.NewModuleAddress(govtypes.ModuleName).String())
 	s.upgradeKeeper.SetVersionSetter(s.baseApp)
 
 	vs := s.upgradeKeeper.GetVersionSetter()
@@ -61,7 +65,7 @@ func (s *KeeperTestSuite) SetupTest() {
 	s.Require().Equal(testCtx.Ctx.Logger().With("module", "x/"+types.ModuleName), s.upgradeKeeper.Logger(testCtx.Ctx))
 	s.T().Log("home dir:", homeDir)
 	s.homeDir = homeDir
-	s.ctx = testCtx.Ctx.WithBlockHeader(tmproto.Header{Time: time.Now(), Height: 10})
+	s.ctx = testCtx.Ctx.WithHeaderInfo(header.Info{Time: time.Now(), Height: 10})
 
 	s.msgSrvr = keeper.NewMsgServerImpl(s.upgradeKeeper)
 	s.addrs = simtestutil.CreateIncrementalAccounts(1)
@@ -117,11 +121,11 @@ func (s *KeeperTestSuite) TestScheduleUpgrade() {
 				Height: 123450000,
 			},
 			setup: func() {
-				s.upgradeKeeper.ScheduleUpgrade(s.ctx, types.Plan{
+				s.Require().NoError(s.upgradeKeeper.ScheduleUpgrade(s.ctx, types.Plan{
 					Name:   "alt-good",
 					Info:   "new text here",
 					Height: 543210000,
-				})
+				}))
 			},
 			expPass: true,
 		},
@@ -151,22 +155,20 @@ func (s *KeeperTestSuite) TestScheduleUpgrade() {
 				Height: 123450000,
 			},
 			setup: func() {
-				s.upgradeKeeper.SetUpgradeHandler("all-good", func(ctx sdk.Context, plan types.Plan, vm module.VersionMap) (module.VersionMap, error) {
+				s.upgradeKeeper.SetUpgradeHandler("all-good", func(ctx context.Context, plan types.Plan, vm module.VersionMap) (module.VersionMap, error) {
 					return vm, nil
 				})
-				s.upgradeKeeper.ApplyUpgrade(s.ctx, types.Plan{
+				s.Require().NoError(s.upgradeKeeper.ApplyUpgrade(s.ctx, types.Plan{
 					Name:   "all-good",
 					Info:   "some text here",
 					Height: 123450000,
-				})
+				}))
 			},
 			expPass: false,
 		},
 	}
 
 	for _, tc := range cases {
-		tc := tc
-
 		s.Run(tc.name, func() {
 			// reset suite
 			s.SetupTest()
@@ -204,7 +206,7 @@ func (s *KeeperTestSuite) TestSetUpgradedClient() {
 			name:   "success",
 			height: 10,
 			setup: func() {
-				s.upgradeKeeper.SetUpgradedClient(s.ctx, 10, cs)
+				s.Require().NoError(s.upgradeKeeper.SetUpgradedClient(s.ctx, 10, cs))
 			},
 			exists: true,
 		},
@@ -217,13 +219,14 @@ func (s *KeeperTestSuite) TestSetUpgradedClient() {
 		// setup test case
 		tc.setup()
 
-		gotCs, exists := s.upgradeKeeper.GetUpgradedClient(s.ctx, tc.height)
+		gotCs, err := s.upgradeKeeper.GetUpgradedClient(s.ctx, tc.height)
+
 		if tc.exists {
 			s.Require().Equal(cs, gotCs, "valid case: %s did not retrieve correct client state", tc.name)
-			s.Require().True(exists, "valid case: %s did not retrieve client state", tc.name)
+			s.Require().NoError(err, "valid case: %s did not retrieve client state", tc.name)
 		} else {
 			s.Require().Nil(gotCs, "invalid case: %s retrieved valid client state", tc.name)
-			s.Require().False(exists, "invalid case: %s retrieved valid client state", tc.name)
+			s.Require().Error(err, "invalid case: %s retrieved valid client state", tc.name)
 		}
 	}
 }
@@ -233,7 +236,8 @@ func (s *KeeperTestSuite) TestIsSkipHeight() {
 	ok := s.upgradeKeeper.IsSkipHeight(11)
 	s.Require().False(ok)
 	skip := map[int64]bool{skipOne: true}
-	upgradeKeeper := keeper.NewKeeper(skip, s.key, s.encCfg.Codec, s.T().TempDir(), nil, string(authtypes.NewModuleAddress(govtypes.ModuleName).String()))
+	storeService := runtime.NewKVStoreService(s.key)
+	upgradeKeeper := keeper.NewKeeper(skip, storeService, s.encCfg.Codec, s.T().TempDir(), nil, authtypes.NewModuleAddress(govtypes.ModuleName).String())
 	upgradeKeeper.SetVersionSetter(s.baseApp)
 	s.Require().True(upgradeKeeper.IsSkipHeight(9))
 	s.Require().False(upgradeKeeper.IsSkipHeight(10))
@@ -242,9 +246,9 @@ func (s *KeeperTestSuite) TestIsSkipHeight() {
 func (s *KeeperTestSuite) TestUpgradedConsensusState() {
 	cs := []byte("IBC consensus state")
 	s.Require().NoError(s.upgradeKeeper.SetUpgradedConsensusState(s.ctx, 10, cs))
-	bz, ok := s.upgradeKeeper.GetUpgradedConsensusState(s.ctx, 10)
-	s.Require().True(ok)
+	bz, err := s.upgradeKeeper.GetUpgradedConsensusState(s.ctx, 10)
 	s.Require().Equal(cs, bz)
+	s.Require().NoError(err)
 }
 
 func (s *KeeperTestSuite) TestDowngradeVerified() {
@@ -264,14 +268,12 @@ func (s *KeeperTestSuite) TestIncrementProtocolVersion() {
 		Info:   "some text here",
 		Height: 100,
 	}
-	s.Require().PanicsWithValue("ApplyUpgrade should never be called without first checking HasHandler",
-		func() {
-			s.upgradeKeeper.ApplyUpgrade(s.ctx, dummyPlan)
-		},
-	)
 
-	s.upgradeKeeper.SetUpgradeHandler("dummy", func(_ sdk.Context, _ types.Plan, vm module.VersionMap) (module.VersionMap, error) { return vm, nil })
-	s.upgradeKeeper.ApplyUpgrade(s.ctx, dummyPlan)
+	err := s.upgradeKeeper.ApplyUpgrade(s.ctx, dummyPlan)
+	s.Require().EqualError(err, "ApplyUpgrade should never be called without first checking HasHandler")
+
+	s.upgradeKeeper.SetUpgradeHandler("dummy", func(_ context.Context, _ types.Plan, vm module.VersionMap) (module.VersionMap, error) { return vm, nil })
+	s.Require().NoError(s.upgradeKeeper.ApplyUpgrade(s.ctx, dummyPlan))
 	upgradedProtocolVersion := s.baseApp.AppVersion()
 
 	s.Require().Equal(oldProtocolVersion+1, upgradedProtocolVersion)
@@ -281,11 +283,13 @@ func (s *KeeperTestSuite) TestIncrementProtocolVersion() {
 // an upgrade.
 func (s *KeeperTestSuite) TestMigrations() {
 	initialVM := module.VersionMap{"bank": uint64(1)}
-	s.upgradeKeeper.SetModuleVersionMap(s.ctx, initialVM)
-	vmBefore := s.upgradeKeeper.GetModuleVersionMap(s.ctx)
-	s.upgradeKeeper.SetUpgradeHandler("dummy", func(_ sdk.Context, _ types.Plan, vm module.VersionMap) (module.VersionMap, error) {
+	s.Require().NoError(s.upgradeKeeper.SetModuleVersionMap(s.ctx, initialVM))
+	vmBefore, err := s.upgradeKeeper.GetModuleVersionMap(s.ctx)
+	s.Require().NoError(err)
+
+	s.upgradeKeeper.SetUpgradeHandler("dummy", func(_ context.Context, _ types.Plan, vm module.VersionMap) (module.VersionMap, error) {
 		// simulate upgrading the bank module
-		vm["bank"] = vm["bank"] + 1
+		vm["bank"]++
 		return vm, nil
 	})
 	dummyPlan := types.Plan{
@@ -294,9 +298,10 @@ func (s *KeeperTestSuite) TestMigrations() {
 		Height: 123450000,
 	}
 
-	s.upgradeKeeper.ApplyUpgrade(s.ctx, dummyPlan)
-	vm := s.upgradeKeeper.GetModuleVersionMap(s.ctx)
+	s.Require().NoError(s.upgradeKeeper.ApplyUpgrade(s.ctx, dummyPlan))
+	vm, err := s.upgradeKeeper.GetModuleVersionMap(s.ctx)
 	s.Require().Equal(vmBefore["bank"]+1, vm["bank"])
+	s.Require().NoError(err)
 }
 
 func (s *KeeperTestSuite) TestLastCompletedUpgrade() {
@@ -304,38 +309,41 @@ func (s *KeeperTestSuite) TestLastCompletedUpgrade() {
 	require := s.Require()
 
 	s.T().Log("verify empty name if applied upgrades are empty")
-	name, height := keeper.GetLastCompletedUpgrade(s.ctx)
+	name, height, err := keeper.GetLastCompletedUpgrade(s.ctx)
 	require.Equal("", name)
 	require.Equal(int64(0), height)
+	require.NoError(err)
 
-	keeper.SetUpgradeHandler("test0", func(_ sdk.Context, _ types.Plan, vm module.VersionMap) (module.VersionMap, error) {
+	keeper.SetUpgradeHandler("test0", func(_ context.Context, _ types.Plan, vm module.VersionMap) (module.VersionMap, error) {
 		return vm, nil
 	})
 
-	keeper.ApplyUpgrade(s.ctx, types.Plan{
+	s.Require().NoError(keeper.ApplyUpgrade(s.ctx, types.Plan{
 		Name:   "test0",
 		Height: 10,
-	})
+	}))
 
 	s.T().Log("verify valid upgrade name and height")
-	name, height = keeper.GetLastCompletedUpgrade(s.ctx)
+	name, height, err = keeper.GetLastCompletedUpgrade(s.ctx)
 	require.Equal("test0", name)
 	require.Equal(int64(10), height)
+	require.NoError(err)
 
-	keeper.SetUpgradeHandler("test1", func(_ sdk.Context, _ types.Plan, vm module.VersionMap) (module.VersionMap, error) {
+	keeper.SetUpgradeHandler("test1", func(_ context.Context, _ types.Plan, vm module.VersionMap) (module.VersionMap, error) {
 		return vm, nil
 	})
 
-	newCtx := s.ctx.WithBlockHeight(15)
-	keeper.ApplyUpgrade(newCtx, types.Plan{
+	newCtx := s.ctx.WithHeaderInfo(header.Info{Height: 15})
+	s.Require().NoError(keeper.ApplyUpgrade(newCtx, types.Plan{
 		Name:   "test1",
 		Height: 15,
-	})
+	}))
 
 	s.T().Log("verify valid upgrade name and height with multiple upgrades")
-	name, height = keeper.GetLastCompletedUpgrade(newCtx)
+	name, height, err = keeper.GetLastCompletedUpgrade(newCtx)
 	require.Equal("test1", name)
 	require.Equal(int64(15), height)
+	require.NoError(err)
 }
 
 // This test ensures that `GetLastDoneUpgrade` always returns the last upgrade according to the block height
@@ -345,33 +353,36 @@ func (s *KeeperTestSuite) TestLastCompletedUpgradeOrdering() {
 	require := s.Require()
 
 	// apply first upgrade
-	keeper.SetUpgradeHandler("test-v0.9", func(_ sdk.Context, _ types.Plan, vm module.VersionMap) (module.VersionMap, error) {
+	keeper.SetUpgradeHandler("test-v0.9", func(_ context.Context, _ types.Plan, vm module.VersionMap) (module.VersionMap, error) {
 		return vm, nil
 	})
 
-	keeper.ApplyUpgrade(s.ctx, types.Plan{
+	s.Require().NoError(keeper.ApplyUpgrade(s.ctx, types.Plan{
 		Name:   "test-v0.9",
 		Height: 10,
-	})
+	}))
 
-	name, height := keeper.GetLastCompletedUpgrade(s.ctx)
+	name, height, err := keeper.GetLastCompletedUpgrade(s.ctx)
 	require.Equal("test-v0.9", name)
 	require.Equal(int64(10), height)
+	require.NoError(err)
 
 	// apply second upgrade
-	keeper.SetUpgradeHandler("test-v0.10", func(_ sdk.Context, _ types.Plan, vm module.VersionMap) (module.VersionMap, error) {
+	keeper.SetUpgradeHandler("test-v0.10", func(_ context.Context, _ types.Plan, vm module.VersionMap) (module.VersionMap, error) {
 		return vm, nil
 	})
 
-	newCtx := s.ctx.WithBlockHeight(15)
-	keeper.ApplyUpgrade(newCtx, types.Plan{
+	newCtx := s.ctx.WithHeaderInfo(header.Info{Height: 15})
+	err = keeper.ApplyUpgrade(newCtx, types.Plan{
 		Name:   "test-v0.10",
 		Height: 15,
 	})
+	require.NoError(err)
 
-	name, height = keeper.GetLastCompletedUpgrade(newCtx)
+	name, height, err = keeper.GetLastCompletedUpgrade(newCtx)
 	require.Equal("test-v0.10", name)
 	require.Equal(int64(15), height)
+	require.NoError(err)
 }
 
 func TestKeeperTestSuite(t *testing.T) {

@@ -4,10 +4,11 @@ import (
 	"fmt"
 	"testing"
 
-	"cosmossdk.io/math"
 	fuzz "github.com/google/gofuzz"
 
-	"github.com/cosmos/cosmos-sdk/store/prefix"
+	"cosmossdk.io/math"
+	"cosmossdk.io/store/prefix"
+
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/address"
 	"github.com/cosmos/cosmos-sdk/types/query"
@@ -39,7 +40,7 @@ func FuzzPagination(f *testing.F) {
 	}
 
 	// 1.5. Use the inprocess fuzzer to mutate variables.
-	for i := 0; i < 1000; i++ {
+	for range 1000 {
 		qr := new(query.PageRequest)
 		gf.Fuzz(qr)
 		seeds = append(seeds, qr)
@@ -56,7 +57,7 @@ func FuzzPagination(f *testing.F) {
 
 	// 3. Setup the keystore.
 	var balances sdk.Coins
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		denom := fmt.Sprintf("foo%ddenom", i)
 		balances = append(balances, sdk.NewInt64Coin(denom, int64(100+i)))
 	}
@@ -65,7 +66,7 @@ func FuzzPagination(f *testing.F) {
 	addr1 := sdk.AccAddress([]byte("addr1"))
 	acc1 := suite.accountKeeper.NewAccountWithAddress(suite.ctx, addr1)
 	suite.accountKeeper.SetAccount(suite.ctx, acc1)
-	err := testutil.FundAccount(suite.bankKeeper, suite.ctx, addr1, balances)
+	err := testutil.FundAccount(suite.ctx, suite.bankKeeper, addr1, balances)
 	if err != nil { // should return no error
 		f.Fatal(err)
 	}
@@ -79,12 +80,12 @@ func FuzzPagination(f *testing.F) {
 		}
 
 		// Now try to paginate it.
-		req := types.NewQueryAllBalancesRequest(addr1, qr)
+		req := types.NewQueryAllBalancesRequest(addr1, qr, false)
 		balResult := sdk.NewCoins()
 		authStore := suite.ctx.KVStore(suite.app.UnsafeFindStoreKey(types.StoreKey))
 		balancesStore := prefix.NewStore(authStore, types.BalancesPrefix)
 		accountStore := prefix.NewStore(balancesStore, address.MustLengthPrefix(addr1))
-		_, _ = query.Paginate(accountStore, req.Pagination, func(key []byte, value []byte) error {
+		_, _ = query.Paginate(accountStore, req.Pagination, func(key, value []byte) error {
 			var amount math.Int
 			err := amount.Unmarshal(value)
 			if err != nil {

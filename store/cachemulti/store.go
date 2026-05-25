@@ -3,13 +3,14 @@ package cachemulti
 import (
 	"fmt"
 	"io"
+	"maps"
 
-	dbm "github.com/cometbft/cometbft-db"
+	dbm "github.com/cosmos/cosmos-db"
 
-	"github.com/cosmos/cosmos-sdk/store/cachekv"
-	"github.com/cosmos/cosmos-sdk/store/dbadapter"
-	"github.com/cosmos/cosmos-sdk/store/tracekv"
-	"github.com/cosmos/cosmos-sdk/store/types"
+	"cosmossdk.io/store/cachekv"
+	"cosmossdk.io/store/dbadapter"
+	"cosmossdk.io/store/tracekv"
+	"cosmossdk.io/store/types"
 )
 
 // storeNameCtxKey is the TraceContext metadata key that identifies
@@ -94,9 +95,7 @@ func (cms Store) SetTracer(w io.Writer) types.MultiStore {
 // necessary between tracing operations. It returns a modified MultiStore.
 func (cms Store) SetTracingContext(tc types.TraceContext) types.MultiStore {
 	if cms.traceContext != nil {
-		for k, v := range tc {
-			cms.traceContext[k] = v
-		}
+		maps.Copy(cms.traceContext, tc)
 	} else {
 		cms.traceContext = tc
 	}

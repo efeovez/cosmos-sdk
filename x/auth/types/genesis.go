@@ -3,12 +3,14 @@ package types
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 
 	proto "github.com/cosmos/gogoproto/proto"
 
 	"github.com/cosmos/cosmos-sdk/codec"
 	"github.com/cosmos/cosmos-sdk/codec/types"
+	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/module"
 )
 
@@ -94,9 +96,7 @@ func SanitizeGenesisAccounts(genAccs GenesisAccounts) GenesisAccounts {
 	for num := range dupAccNum {
 		dupAccNums = append(dupAccNums, num)
 	}
-	sort.Slice(dupAccNums, func(i, j int) bool {
-		return dupAccNums[i] < dupAccNums[j]
-	})
+	slices.Sort(dupAccNums)
 
 	// Change the account number of the duplicated ones to the first unused value.
 	globalNum := uint64(0)
@@ -148,10 +148,10 @@ type GenesisAccountIterator struct{}
 // appGenesis and invokes a callback on each genesis account. If any call
 // returns true, iteration stops.
 func (GenesisAccountIterator) IterateGenesisAccounts(
-	cdc codec.Codec, appGenesis map[string]json.RawMessage, cb func(AccountI) (stop bool),
+	cdc codec.Codec, appGenesis map[string]json.RawMessage, cb func(sdk.AccountI) (stop bool),
 ) {
 	for _, genAcc := range GetGenesisStateFromAppState(cdc, appGenesis).Accounts {
-		acc, ok := genAcc.GetCachedValue().(AccountI)
+		acc, ok := genAcc.GetCachedValue().(sdk.AccountI)
 		if !ok {
 			panic("expected account")
 		}

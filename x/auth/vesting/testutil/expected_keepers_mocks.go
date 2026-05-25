@@ -5,13 +5,13 @@
 package mock_types
 
 import (
+	context "context"
 	reflect "reflect"
 
 	math "cosmossdk.io/math"
-	log "github.com/cometbft/cometbft/libs/log"
 	types "github.com/cosmos/cosmos-sdk/types"
 	types0 "github.com/cosmos/cosmos-sdk/x/staking/types"
-	"github.com/golang/mock/gomock"
+	gomock "github.com/golang/mock/gomock"
 )
 
 // MockBankKeeper is a mock of BankKeeper interface.
@@ -52,7 +52,7 @@ func (mr *MockBankKeeperMockRecorder) BlockedAddr(addr interface{}) *gomock.Call
 }
 
 // IsSendEnabledCoins mocks base method.
-func (m *MockBankKeeper) IsSendEnabledCoins(ctx types.Context, coins ...types.Coin) error {
+func (m *MockBankKeeper) IsSendEnabledCoins(ctx context.Context, coins ...types.Coin) error {
 	m.ctrl.T.Helper()
 	varargs := []interface{}{ctx}
 	for _, a := range coins {
@@ -71,7 +71,7 @@ func (mr *MockBankKeeperMockRecorder) IsSendEnabledCoins(ctx interface{}, coins 
 }
 
 // SendCoins mocks base method.
-func (m *MockBankKeeper) SendCoins(ctx types.Context, fromAddr, toAddr types.AccAddress, amt types.Coins) error {
+func (m *MockBankKeeper) SendCoins(ctx context.Context, fromAddr, toAddr types.AccAddress, amt types.Coins) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "SendCoins", ctx, fromAddr, toAddr, amt)
 	ret0, _ := ret[0].(error)
@@ -108,7 +108,7 @@ func (m *MockDistrKeeper) EXPECT() *MockDistrKeeperMockRecorder {
 }
 
 // FundCommunityPool mocks base method.
-func (m *MockDistrKeeper) FundCommunityPool(ctx types.Context, amount types.Coins, sender types.AccAddress) error {
+func (m *MockDistrKeeper) FundCommunityPool(ctx context.Context, amount types.Coins, sender types.AccAddress) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "FundCommunityPool", ctx, amount, sender)
 	ret0, _ := ret[0].(error)
@@ -119,92 +119,6 @@ func (m *MockDistrKeeper) FundCommunityPool(ctx types.Context, amount types.Coin
 func (mr *MockDistrKeeperMockRecorder) FundCommunityPool(ctx, amount, sender interface{}) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FundCommunityPool", reflect.TypeOf((*MockDistrKeeper)(nil).FundCommunityPool), ctx, amount, sender)
-}
-
-// GetAuthority mocks base method.
-func (m *MockDistrKeeper) GetAuthority() string {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetAuthority")
-	ret0, _ := ret[0].(string)
-	return ret0
-}
-
-// GetAuthority indicates an expected call of GetAuthority.
-func (mr *MockDistrKeeperMockRecorder) GetAuthority() *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAuthority", reflect.TypeOf((*MockDistrKeeper)(nil).GetAuthority))
-}
-
-// GetTotalRewards mocks base method.
-func (m *MockDistrKeeper) GetTotalRewards(ctx types.Context) types.DecCoins {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "GetTotalRewards", ctx)
-	ret0, _ := ret[0].(types.DecCoins)
-	return ret0
-}
-
-// GetTotalRewards indicates an expected call of GetTotalRewards.
-func (mr *MockDistrKeeperMockRecorder) GetTotalRewards(ctx interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTotalRewards", reflect.TypeOf((*MockDistrKeeper)(nil).GetTotalRewards), ctx)
-}
-
-// Logger mocks base method.
-func (m *MockDistrKeeper) Logger(ctx types.Context) log.Logger {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Logger", ctx)
-	ret0, _ := ret[0].(log.Logger)
-	return ret0
-}
-
-// Logger indicates an expected call of Logger.
-func (mr *MockDistrKeeperMockRecorder) Logger(ctx interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Logger", reflect.TypeOf((*MockDistrKeeper)(nil).Logger), ctx)
-}
-
-// SetWithdrawAddr mocks base method.
-func (m *MockDistrKeeper) SetWithdrawAddr(ctx types.Context, delegatorAddr, withdrawAddr types.AccAddress) error {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "SetWithdrawAddr", ctx, delegatorAddr, withdrawAddr)
-	ret0, _ := ret[0].(error)
-	return ret0
-}
-
-// SetWithdrawAddr indicates an expected call of SetWithdrawAddr.
-func (mr *MockDistrKeeperMockRecorder) SetWithdrawAddr(ctx, delegatorAddr, withdrawAddr interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetWithdrawAddr", reflect.TypeOf((*MockDistrKeeper)(nil).SetWithdrawAddr), ctx, delegatorAddr, withdrawAddr)
-}
-
-// WithdrawDelegationRewards mocks base method.
-func (m *MockDistrKeeper) WithdrawDelegationRewards(ctx types.Context, delAddr types.AccAddress, valAddr types.ValAddress) (types.Coins, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "WithdrawDelegationRewards", ctx, delAddr, valAddr)
-	ret0, _ := ret[0].(types.Coins)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// WithdrawDelegationRewards indicates an expected call of WithdrawDelegationRewards.
-func (mr *MockDistrKeeperMockRecorder) WithdrawDelegationRewards(ctx, delAddr, valAddr interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WithdrawDelegationRewards", reflect.TypeOf((*MockDistrKeeper)(nil).WithdrawDelegationRewards), ctx, delAddr, valAddr)
-}
-
-// WithdrawValidatorCommission mocks base method.
-func (m *MockDistrKeeper) WithdrawValidatorCommission(ctx types.Context, valAddr types.ValAddress) (types.Coins, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "WithdrawValidatorCommission", ctx, valAddr)
-	ret0, _ := ret[0].(types.Coins)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// WithdrawValidatorCommission indicates an expected call of WithdrawValidatorCommission.
-func (mr *MockDistrKeeperMockRecorder) WithdrawValidatorCommission(ctx, valAddr interface{}) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "WithdrawValidatorCommission", reflect.TypeOf((*MockDistrKeeper)(nil).WithdrawValidatorCommission), ctx, valAddr)
 }
 
 // MockStakingKeeper is a mock of StakingKeeper interface.
@@ -231,11 +145,12 @@ func (m *MockStakingKeeper) EXPECT() *MockStakingKeeperMockRecorder {
 }
 
 // GetDelegatorDelegations mocks base method.
-func (m *MockStakingKeeper) GetDelegatorDelegations(ctx types.Context, delegator types.AccAddress, maxRetrieve uint16) []types0.Delegation {
+func (m *MockStakingKeeper) GetDelegatorDelegations(ctx context.Context, delegator types.AccAddress, maxRetrieve uint16) ([]types0.Delegation, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetDelegatorDelegations", ctx, delegator, maxRetrieve)
 	ret0, _ := ret[0].([]types0.Delegation)
-	return ret0
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // GetDelegatorDelegations indicates an expected call of GetDelegatorDelegations.
@@ -245,11 +160,12 @@ func (mr *MockStakingKeeperMockRecorder) GetDelegatorDelegations(ctx, delegator,
 }
 
 // GetRedelegations mocks base method.
-func (m *MockStakingKeeper) GetRedelegations(ctx types.Context, delegator types.AccAddress, maxRetrieve uint16) []types0.Redelegation {
+func (m *MockStakingKeeper) GetRedelegations(ctx context.Context, delegator types.AccAddress, maxRetrieve uint16) ([]types0.Redelegation, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetRedelegations", ctx, delegator, maxRetrieve)
 	ret0, _ := ret[0].([]types0.Redelegation)
-	return ret0
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // GetRedelegations indicates an expected call of GetRedelegations.
@@ -259,11 +175,12 @@ func (mr *MockStakingKeeperMockRecorder) GetRedelegations(ctx, delegator, maxRet
 }
 
 // GetUnbondingDelegations mocks base method.
-func (m *MockStakingKeeper) GetUnbondingDelegations(ctx types.Context, delegator types.AccAddress, maxRetrieve uint16) []types0.UnbondingDelegation {
+func (m *MockStakingKeeper) GetUnbondingDelegations(ctx context.Context, delegator types.AccAddress, maxRetrieve uint16) ([]types0.UnbondingDelegation, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetUnbondingDelegations", ctx, delegator, maxRetrieve)
 	ret0, _ := ret[0].([]types0.UnbondingDelegation)
-	return ret0
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // GetUnbondingDelegations indicates an expected call of GetUnbondingDelegations.
@@ -273,11 +190,11 @@ func (mr *MockStakingKeeperMockRecorder) GetUnbondingDelegations(ctx, delegator,
 }
 
 // GetValidator mocks base method.
-func (m *MockStakingKeeper) GetValidator(ctx types.Context, addr types.ValAddress) (types0.Validator, bool) {
+func (m *MockStakingKeeper) GetValidator(ctx context.Context, addr types.ValAddress) (types0.Validator, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "GetValidator", ctx, addr)
 	ret0, _ := ret[0].(types0.Validator)
-	ret1, _ := ret[1].(bool)
+	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
 
@@ -288,7 +205,7 @@ func (mr *MockStakingKeeperMockRecorder) GetValidator(ctx, addr interface{}) *go
 }
 
 // RemoveDelegation mocks base method.
-func (m *MockStakingKeeper) RemoveDelegation(ctx types.Context, delegation types0.Delegation) error {
+func (m *MockStakingKeeper) RemoveDelegation(ctx context.Context, delegation types0.Delegation) error {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "RemoveDelegation", ctx, delegation)
 	ret0, _ := ret[0].(error)
@@ -302,12 +219,13 @@ func (mr *MockStakingKeeperMockRecorder) RemoveDelegation(ctx, delegation interf
 }
 
 // RemoveValidatorTokensAndShares mocks base method.
-func (m *MockStakingKeeper) RemoveValidatorTokensAndShares(ctx types.Context, validator types0.Validator, sharesToRemove types.Dec) (types0.Validator, math.Int) {
+func (m *MockStakingKeeper) RemoveValidatorTokensAndShares(ctx context.Context, validator types0.Validator, sharesToRemove math.LegacyDec) (types0.Validator, math.Int, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "RemoveValidatorTokensAndShares", ctx, validator, sharesToRemove)
 	ret0, _ := ret[0].(types0.Validator)
 	ret1, _ := ret[1].(math.Int)
-	return ret0, ret1
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
 }
 
 // RemoveValidatorTokensAndShares indicates an expected call of RemoveValidatorTokensAndShares.

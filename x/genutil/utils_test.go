@@ -7,10 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cometbft/cometbft/config"
 	tmed25519 "github.com/cometbft/cometbft/crypto/ed25519"
 	"github.com/cometbft/cometbft/privval"
-
-	"github.com/cometbft/cometbft/config"
 	"github.com/stretchr/testify/require"
 )
 
@@ -52,7 +51,6 @@ func TestInitializeNodeValidatorFilesFromMnemonic(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		tt := tt
 		t.Run(tt.name, func(t *testing.T) {
 			_, _, err := InitializeNodeValidatorFilesFromMnemonic(cfg, tt.mnemonic)
 

@@ -9,7 +9,6 @@ import (
 	"github.com/cosmos/cosmos-sdk/types/module"
 	simtypes "github.com/cosmos/cosmos-sdk/types/simulation"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
-
 	"github.com/cosmos/cosmos-sdk/x/group"
 )
 
@@ -23,7 +22,7 @@ const (
 
 func checkAccExists(acc sdk.AccAddress, g []*group.GroupMember, lastIndex int) bool {
 	s := acc.String()
-	for i := 0; i < lastIndex; i++ {
+	for i := range lastIndex {
 		if g[i].Member.Address == s {
 			return true
 		}
@@ -33,7 +32,7 @@ func checkAccExists(acc sdk.AccAddress, g []*group.GroupMember, lastIndex int) b
 
 func getGroups(r *rand.Rand, accounts []simtypes.Account) []*group.GroupInfo {
 	groups := make([]*group.GroupInfo, 3)
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		acc, _ := simtypes.RandomAcc(r, accounts)
 		groups[i] = &group.GroupInfo{
 			Id:          uint64(i + 1),
@@ -48,7 +47,7 @@ func getGroups(r *rand.Rand, accounts []simtypes.Account) []*group.GroupInfo {
 
 func getGroupMembers(r *rand.Rand, accounts []simtypes.Account) []*group.GroupMember {
 	groupMembers := make([]*group.GroupMember, 3)
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		acc, _ := simtypes.RandomAcc(r, accounts)
 		for checkAccExists(acc.Address, groupMembers, i) {
 			acc, _ = simtypes.RandomAcc(r, accounts)
@@ -101,7 +100,7 @@ func getGroupPolicies(r *rand.Rand, simState *module.SimulationState) []*group.G
 func getProposals(r *rand.Rand, simState *module.SimulationState, groupPolicies []*group.GroupPolicyInfo) []*group.Proposal {
 	proposals := make([]*group.Proposal, 3)
 	proposers := []string{simState.Accounts[0].Address.String(), simState.Accounts[1].Address.String()}
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		idx := r.Intn(len(groupPolicies))
 		groupPolicyAddress := groupPolicies[idx].Address
 		to, _ := simtypes.RandomAcc(r, simState.Accounts)
@@ -145,7 +144,7 @@ func getProposals(r *rand.Rand, simState *module.SimulationState, groupPolicies 
 func getVotes(r *rand.Rand, simState *module.SimulationState) []*group.Vote {
 	votes := make([]*group.Vote, 3)
 
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		votes[i] = &group.Vote{
 			ProposalId: uint64(i + 1),
 			Voter:      simState.Accounts[i].Address.String(),
@@ -180,38 +179,23 @@ func RandomizedGenState(simState *module.SimulationState) {
 
 	// groups
 	var groups []*group.GroupInfo
-	simState.AppParams.GetOrGenerate(
-		simState.Cdc, GroupInfo, &groups, simState.Rand,
-		func(r *rand.Rand) { groups = getGroups(r, simState.Accounts) },
-	)
+	simState.AppParams.GetOrGenerate(GroupInfo, &groups, simState.Rand, func(r *rand.Rand) { groups = getGroups(r, simState.Accounts) })
 
 	// group members
 	var members []*group.GroupMember
-	simState.AppParams.GetOrGenerate(
-		simState.Cdc, GroupMembers, &members, simState.Rand,
-		func(r *rand.Rand) { members = getGroupMembers(r, simState.Accounts) },
-	)
+	simState.AppParams.GetOrGenerate(GroupMembers, &members, simState.Rand, func(r *rand.Rand) { members = getGroupMembers(r, simState.Accounts) })
 
 	// group policies
 	var groupPolicies []*group.GroupPolicyInfo
-	simState.AppParams.GetOrGenerate(
-		simState.Cdc, GroupPolicyInfo, &groupPolicies, simState.Rand,
-		func(r *rand.Rand) { groupPolicies = getGroupPolicies(r, simState) },
-	)
+	simState.AppParams.GetOrGenerate(GroupPolicyInfo, &groupPolicies, simState.Rand, func(r *rand.Rand) { groupPolicies = getGroupPolicies(r, simState) })
 
 	// proposals
 	var proposals []*group.Proposal
-	simState.AppParams.GetOrGenerate(
-		simState.Cdc, GroupProposals, &proposals, simState.Rand,
-		func(r *rand.Rand) { proposals = getProposals(r, simState, groupPolicies) },
-	)
+	simState.AppParams.GetOrGenerate(GroupProposals, &proposals, simState.Rand, func(r *rand.Rand) { proposals = getProposals(r, simState, groupPolicies) })
 
 	// votes
 	var votes []*group.Vote
-	simState.AppParams.GetOrGenerate(
-		simState.Cdc, GroupVote, &votes, simState.Rand,
-		func(r *rand.Rand) { votes = getVotes(r, simState) },
-	)
+	simState.AppParams.GetOrGenerate(GroupVote, &votes, simState.Rand, func(r *rand.Rand) { votes = getVotes(r, simState) })
 
 	groupGenesis := group.GenesisState{
 		GroupSeq:       3,

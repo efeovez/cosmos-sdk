@@ -1,6 +1,7 @@
 package depinject_test
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"testing"
@@ -212,7 +213,7 @@ func TestUnexportedField(t *testing.T) {
 		"depinject.Out struct",
 	)
 
-	require.ErrorContains(t,
+	require.NoError(t,
 		depinject.Inject(
 			scenarioConfigDependency,
 			&handlers,
@@ -220,7 +221,6 @@ func TestUnexportedField(t *testing.T) {
 			&a,
 			&c,
 		),
-		"depinject.In struct",
 	)
 
 	require.ErrorContains(t,
@@ -300,7 +300,7 @@ func TestCyclic(t *testing.T) {
 }
 
 func TestErrorOption(t *testing.T) {
-	err := depinject.Inject(depinject.Error(fmt.Errorf("an error")))
+	err := depinject.Inject(depinject.Error(errors.New("an error")))
 	require.Error(t, err)
 }
 
@@ -606,7 +606,7 @@ func ProvideTestOutput() (TestOutput, error) {
 }
 
 func ProvideTestOutputErr() (TestOutput, error) {
-	return TestOutput{}, fmt.Errorf("error")
+	return TestOutput{}, errors.New("error")
 }
 
 func TestStructArgs(t *testing.T) {
@@ -743,4 +743,51 @@ func TestConditionalDebugging(t *testing.T) {
 	))
 	require.Empty(t, logs)
 	require.True(t, success)
+}
+
+type TestFuncTypesInputs struct {
+	depinject.In
+
+	DuckReturner func() Duck `optional:"true"`
+}
+
+type smallMallard struct{}
+
+func (smallMallard) quack() {}
+
+func DuckProvider(in TestFuncTypesInputs) Duck {
+	if in.DuckReturner != nil {
+		return in.DuckReturner()
+	}
+	return Mallard{}
+}
+
+func TestFuncTypes(t *testing.T) {
+	var duckReturnerFactory func() Duck
+	err := depinject.Inject(
+		depinject.Supply(func() Duck { return smallMallard{} }),
+		&duckReturnerFactory)
+	require.NoError(t, err)
+	_, ok := duckReturnerFactory().(smallMallard)
+	require.True(t, ok)
+
+	var duck Duck
+	err = depinject.Inject(
+		depinject.Configs(
+			depinject.Supply(func() Duck { return smallMallard{} }),
+			depinject.Provide(DuckProvider),
+		),
+		&duck)
+	_, ok = duck.(smallMallard)
+	require.True(t, ok)
+	require.NoError(t, err)
+
+	err = depinject.Inject(
+		depinject.Configs(
+			depinject.Provide(DuckProvider),
+		),
+		&duck)
+	_, ok = duck.(Mallard)
+	require.True(t, ok)
+	require.NoError(t, err)
 }

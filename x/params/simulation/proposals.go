@@ -5,6 +5,7 @@ import (
 	"github.com/cosmos/cosmos-sdk/x/simulation"
 )
 
+// will be removed in the future
 const (
 	// OpWeightSubmitParamChangeProposal app params key for param change proposal
 	OpWeightSubmitParamChangeProposal = "op_weight_submit_param_change_proposal"
@@ -13,7 +14,9 @@ const (
 
 // ProposalContents defines the module weighted proposals' contents
 //
-//nolint:staticcheck
+// will be removed in the future
+//
+//nolint:staticcheck // used for legacy testing
 func ProposalContents(paramChanges []simtypes.LegacyParamChange) []simtypes.WeightedProposalContent {
 	return []simtypes.WeightedProposalContent{
 		simulation.NewWeightedProposalContent(

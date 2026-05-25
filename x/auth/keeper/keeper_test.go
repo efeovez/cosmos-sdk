@@ -3,17 +3,26 @@ package keeper_test
 import (
 	"testing"
 
+	cmtproto "github.com/cometbft/cometbft/proto/tendermint/types"
+	cmttime "github.com/cometbft/cometbft/types/time"
+	gogotypes "github.com/cosmos/gogoproto/types"
+	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	tmproto "github.com/cometbft/cometbft/proto/tendermint/types"
+	"cosmossdk.io/collections"
+	"cosmossdk.io/core/header"
+	"cosmossdk.io/core/store"
+	storetypes "cosmossdk.io/store/types"
 
 	"github.com/cosmos/cosmos-sdk/baseapp"
 	codectypes "github.com/cosmos/cosmos-sdk/codec/types"
 	"github.com/cosmos/cosmos-sdk/crypto/keys/ed25519"
+	"github.com/cosmos/cosmos-sdk/runtime"
 	"github.com/cosmos/cosmos-sdk/testutil"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	moduletestutil "github.com/cosmos/cosmos-sdk/types/module/testutil"
 	"github.com/cosmos/cosmos-sdk/x/auth"
+	authcodec "github.com/cosmos/cosmos-sdk/x/auth/codec"
 	"github.com/cosmos/cosmos-sdk/x/auth/keeper"
 	"github.com/cosmos/cosmos-sdk/x/auth/types"
 )
@@ -29,6 +38,17 @@ var (
 	randomPermAcc = types.NewEmptyModuleAccount(randomPerm, "random")
 )
 
+func getMaccPerms() map[string][]string {
+	return map[string][]string{
+		"fee_collector":          nil,
+		"mint":                   {"minter"},
+		"bonded_tokens_pool":     {"burner", "staking"},
+		"not_bonded_tokens_pool": {"burner", "staking"},
+		multiPerm:                {"burner", "minter", "staking"},
+		randomPerm:               {"random"},
+	}
+}
+
 type KeeperTestSuite struct {
 	suite.Suite
 
@@ -43,109 +63,28 @@ type KeeperTestSuite struct {
 func (suite *KeeperTestSuite) SetupTest() {
 	suite.encCfg = moduletestutil.MakeTestEncodingConfig(auth.AppModuleBasic{})
 
-	key := sdk.NewKVStoreKey(types.StoreKey)
-	testCtx := testutil.DefaultContextWithDB(suite.T(), key, sdk.NewTransientStoreKey("transient_test"))
-	suite.ctx = testCtx.Ctx.WithBlockHeader(tmproto.Header{})
-
-	maccPerms := map[string][]string{
-		"fee_collector":          nil,
-		"mint":                   {"minter"},
-		"bonded_tokens_pool":     {"burner", "staking"},
-		"not_bonded_tokens_pool": {"burner", "staking"},
-		multiPerm:                {"burner", "minter", "staking"},
-		randomPerm:               {"random"},
-	}
+	key := storetypes.NewKVStoreKey(types.StoreKey)
+	storeService := runtime.NewKVStoreService(key)
+	testCtx := testutil.DefaultContextWithDB(suite.T(), key, storetypes.NewTransientStoreKey("transient_test"))
+	suite.ctx = testCtx.Ctx.WithHeaderInfo(header.Info{})
 
 	suite.accountKeeper = keeper.NewAccountKeeper(
 		suite.encCfg.Codec,
-		key,
+		storeService,
 		types.ProtoBaseAccount,
-		maccPerms,
+		getMaccPerms(),
+		authcodec.NewBech32Codec("cosmos"),
 		"cosmos",
 		types.NewModuleAddress("gov").String(),
 	)
 	suite.msgServer = keeper.NewMsgServerImpl(suite.accountKeeper)
 	queryHelper := baseapp.NewQueryServerTestHelper(suite.ctx, suite.encCfg.InterfaceRegistry)
-	types.RegisterQueryServer(queryHelper, suite.accountKeeper)
+	types.RegisterQueryServer(queryHelper, keeper.NewQueryServer(suite.accountKeeper))
 	suite.queryClient = types.NewQueryClient(queryHelper)
 }
 
 func TestKeeperTestSuite(t *testing.T) {
 	suite.Run(t, new(KeeperTestSuite))
-}
-
-func (suite *KeeperTestSuite) TestAccountMapperGetSet() {
-	ctx := suite.ctx
-	addr := sdk.AccAddress([]byte("some---------address"))
-
-	// no account before its created
-	acc := suite.accountKeeper.GetAccount(ctx, addr)
-	suite.Require().Nil(acc)
-
-	// create account and check default values
-	acc = suite.accountKeeper.NewAccountWithAddress(ctx, addr)
-	suite.Require().NotNil(acc)
-	suite.Require().Equal(addr, acc.GetAddress())
-	suite.Require().EqualValues(nil, acc.GetPubKey())
-	suite.Require().EqualValues(0, acc.GetSequence())
-
-	// NewAccount doesn't call Set, so it's still nil
-	suite.Require().Nil(suite.accountKeeper.GetAccount(ctx, addr))
-
-	// set some values on the account and save it
-	newSequence := uint64(20)
-	err := acc.SetSequence(newSequence)
-	suite.Require().NoError(err)
-	suite.accountKeeper.SetAccount(ctx, acc)
-
-	// check the new values
-	acc = suite.accountKeeper.GetAccount(ctx, addr)
-	suite.Require().NotNil(acc)
-	suite.Require().Equal(newSequence, acc.GetSequence())
-}
-
-func (suite *KeeperTestSuite) TestAccountMapperRemoveAccount() {
-	ctx := suite.ctx
-	addr1 := sdk.AccAddress([]byte("addr1---------------"))
-	addr2 := sdk.AccAddress([]byte("addr2---------------"))
-
-	// create accounts
-	acc1 := suite.accountKeeper.NewAccountWithAddress(ctx, addr1)
-	acc2 := suite.accountKeeper.NewAccountWithAddress(ctx, addr2)
-
-	accSeq1 := uint64(20)
-	accSeq2 := uint64(40)
-
-	err := acc1.SetSequence(accSeq1)
-	suite.Require().NoError(err)
-	err = acc2.SetSequence(accSeq2)
-	suite.Require().NoError(err)
-	suite.accountKeeper.SetAccount(ctx, acc1)
-	suite.accountKeeper.SetAccount(ctx, acc2)
-
-	acc1 = suite.accountKeeper.GetAccount(ctx, addr1)
-	suite.Require().NotNil(acc1)
-	suite.Require().Equal(accSeq1, acc1.GetSequence())
-
-	// remove one account
-	suite.accountKeeper.RemoveAccount(ctx, acc1)
-	acc1 = suite.accountKeeper.GetAccount(ctx, addr1)
-	suite.Require().Nil(acc1)
-
-	acc2 = suite.accountKeeper.GetAccount(ctx, addr2)
-	suite.Require().NotNil(acc2)
-	suite.Require().Equal(accSeq2, acc2.GetSequence())
-}
-
-func (suite *KeeperTestSuite) TestGetSetParams() {
-	ctx := suite.ctx
-	params := types.DefaultParams()
-
-	err := suite.accountKeeper.SetParams(ctx, params)
-	suite.Require().NoError(err)
-
-	actualParams := suite.accountKeeper.GetParams(ctx)
-	suite.Require().Equal(params, actualParams)
 }
 
 func (suite *KeeperTestSuite) TestSupply_ValidatePermissions() {
@@ -190,7 +129,7 @@ func (suite *KeeperTestSuite) TestInitGenesis() {
 	// Fix duplicate account numbers
 	pubKey1 := ed25519.GenPrivKey().PubKey()
 	pubKey2 := ed25519.GenPrivKey().PubKey()
-	accts := []types.AccountI{
+	accts := []sdk.AccountI{
 		&types.BaseAccount{
 			Address:       sdk.AccAddress(pubKey1.Address()).String(),
 			PubKey:        codectypes.UnsafePackAny(pubKey1),
@@ -229,7 +168,7 @@ func (suite *KeeperTestSuite) TestInitGenesis() {
 	suite.Require().Equal(len(keeperAccts), len(accts)+1, "number of accounts in the keeper vs in genesis state")
 	for i, genAcct := range accts {
 		genAcctAddr := genAcct.GetAddress()
-		var keeperAcct types.AccountI
+		var keeperAcct sdk.AccountI
 		for _, kacct := range keeperAccts {
 			if genAcctAddr.Equals(kacct.GetAddress()) {
 				keeperAcct = kacct
@@ -283,4 +222,105 @@ func (suite *KeeperTestSuite) TestInitGenesis() {
 	nextNum = suite.accountKeeper.NextAccountNumber(ctx)
 	// we expect nextNum to be 2 because we initialize fee_collector as account number 1
 	suite.Require().Equal(2, int(nextNum))
+}
+
+func setupAccountKeeper(t *testing.T) (sdk.Context, keeper.AccountKeeper, store.KVStoreService) {
+	t.Helper()
+	key := storetypes.NewKVStoreKey(types.StoreKey)
+	storeService := runtime.NewKVStoreService(key)
+	testCtx := testutil.DefaultContextWithDB(t, key, storetypes.NewTransientStoreKey("transient_test"))
+	ctx := testCtx.Ctx.WithBlockHeader(cmtproto.Header{Time: cmttime.Now()})
+	encCfg := moduletestutil.MakeTestEncodingConfig()
+
+	ak := keeper.NewAccountKeeper(
+		encCfg.Codec,
+		storeService,
+		types.ProtoBaseAccount,
+		getMaccPerms(),
+		authcodec.NewBech32Codec("cosmos"),
+		"cosmos",
+		types.NewModuleAddress("gov").String(),
+	)
+
+	return ctx, ak, storeService
+}
+
+func TestNextAccountNumber(t *testing.T) {
+	const newNum = uint64(100)
+	const legacyNum = uint64(50)
+	legacyVal := &gogotypes.UInt64Value{Value: legacyNum}
+	ctx, ak, storeService := setupAccountKeeper(t)
+	testCases := []struct {
+		name    string
+		setup   func()
+		onNext  func()
+		expects []uint64
+	}{
+		{
+			name: "reset account number to 0 after using legacy key",
+			setup: func() {
+				data, err := legacyVal.Marshal()
+				require.NoError(t, err)
+				store := storeService.OpenKVStore(ctx)
+				err = store.Set(types.LegacyGlobalAccountNumberKey, data)
+				require.NoError(t, err)
+			},
+			onNext: func() {
+				num := uint64(0)
+				err := ak.AccountNumber.Set(ctx, num)
+				require.NoError(t, err)
+			},
+			expects: []uint64{legacyNum, 0},
+		},
+		{
+			name:    "no keys set, account number starts at 0",
+			setup:   func() {},
+			expects: []uint64{0, 1},
+		},
+		{
+			name: "fallback to legacy key when new key is unset",
+			setup: func() {
+				data, err := legacyVal.Marshal()
+				require.NoError(t, err)
+				store := storeService.OpenKVStore(ctx)
+				err = store.Set(types.LegacyGlobalAccountNumberKey, data)
+				require.NoError(t, err)
+
+				// unset new key
+				err = (collections.Item[uint64])(ak.AccountNumber).Remove(ctx)
+				require.NoError(t, err)
+			},
+			expects: []uint64{legacyNum, legacyNum + 1},
+		},
+		{
+			name: "new key takes precedence over legacy key",
+			setup: func() {
+				data, err := legacyVal.Marshal()
+				require.NoError(t, err)
+				store := storeService.OpenKVStore(ctx)
+				err = store.Set(types.LegacyGlobalAccountNumberKey, data)
+				require.NoError(t, err)
+
+				err = ak.AccountNumber.Set(ctx, newNum)
+				require.NoError(t, err)
+			},
+			expects: []uint64{newNum, newNum + 1},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, ak, storeService = setupAccountKeeper(t)
+			tc.setup()
+			nextNum := ak.NextAccountNumber(ctx)
+			require.Equal(t, tc.expects[0], nextNum)
+
+			if tc.onNext != nil {
+				tc.onNext()
+			}
+
+			nextNum = ak.NextAccountNumber(ctx)
+			require.Equal(t, tc.expects[1], nextNum)
+		})
+	}
 }

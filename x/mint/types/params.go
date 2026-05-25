@@ -3,16 +3,16 @@ package types
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 
-	"cosmossdk.io/math"
-	"sigs.k8s.io/yaml"
+	sdkmath "cosmossdk.io/math"
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
 )
 
 // NewParams returns Params instance with the given values.
-func NewParams(mintDenom string, inflationRateChange, inflationMax, inflationMin, goalBonded sdk.Dec, blocksPerYear uint64) Params {
+func NewParams(mintDenom string, inflationRateChange, inflationMax, inflationMin, goalBonded sdkmath.LegacyDec, blocksPerYear uint64) Params {
 	return Params{
 		MintDenom:           mintDenom,
 		InflationRateChange: inflationRateChange,
@@ -27,10 +27,10 @@ func NewParams(mintDenom string, inflationRateChange, inflationMax, inflationMin
 func DefaultParams() Params {
 	return Params{
 		MintDenom:           sdk.DefaultBondDenom,
-		InflationRateChange: sdk.NewDecWithPrec(13, 2),
-		InflationMax:        sdk.NewDecWithPrec(20, 2),
-		InflationMin:        sdk.NewDecWithPrec(7, 2),
-		GoalBonded:          sdk.NewDecWithPrec(67, 2),
+		InflationRateChange: sdkmath.LegacyNewDecWithPrec(13, 2),
+		InflationMax:        sdkmath.LegacyNewDecWithPrec(20, 2),
+		InflationMin:        sdkmath.LegacyNewDecWithPrec(7, 2),
+		GoalBonded:          sdkmath.LegacyNewDecWithPrec(67, 2),
 		BlocksPerYear:       uint64(60 * 60 * 8766 / 5), // assuming 5 second block times
 	}
 }
@@ -65,112 +65,80 @@ func (p Params) Validate() error {
 	return nil
 }
 
-// String implements the Stringer interface.
-func (p Params) String() string {
-	out, _ := yaml.Marshal(p)
-	return string(out)
-}
-
-func validateMintDenom(i interface{}) error {
-	v, ok := i.(string)
-	if !ok {
-		return fmt.Errorf("invalid parameter type: %T", i)
-	}
-
-	if strings.TrimSpace(v) == "" {
+func validateMintDenom(denom string) error {
+	if strings.TrimSpace(denom) == "" {
 		return errors.New("mint denom cannot be blank")
 	}
-	if err := sdk.ValidateDenom(v); err != nil {
+	if err := sdk.ValidateDenom(denom); err != nil {
 		return err
 	}
 
 	return nil
 }
 
-func validateInflationRateChange(i interface{}) error {
-	v, ok := i.(sdk.Dec)
-	if !ok {
-		return fmt.Errorf("invalid parameter type: %T", i)
+func validateInflationRateChange(rateChange sdkmath.LegacyDec) error {
+	if rateChange.IsNil() {
+		return fmt.Errorf("inflation rate change cannot be nil: %s", rateChange)
 	}
-
-	if v.IsNil() {
-		return fmt.Errorf("inflation rate change cannot be nil: %s", v)
+	if rateChange.IsNegative() {
+		return fmt.Errorf("inflation rate change cannot be negative: %s", rateChange)
 	}
-	if v.IsNegative() {
-		return fmt.Errorf("inflation rate change cannot be negative: %s", v)
-	}
-	if v.GT(math.LegacyOneDec()) {
-		return fmt.Errorf("inflation rate change too large: %s", v)
+	if rateChange.GT(sdkmath.LegacyOneDec()) {
+		return fmt.Errorf("inflation rate change too large: %s", rateChange)
 	}
 
 	return nil
 }
 
-func validateInflationMax(i interface{}) error {
-	v, ok := i.(sdk.Dec)
-	if !ok {
-		return fmt.Errorf("invalid parameter type: %T", i)
+func validateInflationMax(inflationMax sdkmath.LegacyDec) error {
+	if inflationMax.IsNil() {
+		return fmt.Errorf("max inflation cannot be nil: %s", inflationMax)
 	}
-
-	if v.IsNil() {
-		return fmt.Errorf("max inflation cannot be nil: %s", v)
+	if inflationMax.IsNegative() {
+		return fmt.Errorf("max inflation cannot be negative: %s", inflationMax)
 	}
-	if v.IsNegative() {
-		return fmt.Errorf("max inflation cannot be negative: %s", v)
-	}
-	if v.GT(math.LegacyOneDec()) {
-		return fmt.Errorf("max inflation too large: %s", v)
+	if inflationMax.GT(sdkmath.LegacyOneDec()) {
+		return fmt.Errorf("max inflation too large: %s", inflationMax)
 	}
 
 	return nil
 }
 
-func validateInflationMin(i interface{}) error {
-	v, ok := i.(sdk.Dec)
-	if !ok {
-		return fmt.Errorf("invalid parameter type: %T", i)
+func validateInflationMin(inflationMin sdkmath.LegacyDec) error {
+	if inflationMin.IsNil() {
+		return fmt.Errorf("min inflation cannot be nil: %s", inflationMin)
 	}
-
-	if v.IsNil() {
-		return fmt.Errorf("min inflation cannot be nil: %s", v)
+	if inflationMin.IsNegative() {
+		return fmt.Errorf("min inflation cannot be negative: %s", inflationMin)
 	}
-	if v.IsNegative() {
-		return fmt.Errorf("min inflation cannot be negative: %s", v)
-	}
-	if v.GT(math.LegacyOneDec()) {
-		return fmt.Errorf("min inflation too large: %s", v)
+	if inflationMin.GT(sdkmath.LegacyOneDec()) {
+		return fmt.Errorf("min inflation too large: %s", inflationMin)
 	}
 
 	return nil
 }
 
-func validateGoalBonded(i interface{}) error {
-	v, ok := i.(sdk.Dec)
-	if !ok {
-		return fmt.Errorf("invalid parameter type: %T", i)
+func validateGoalBonded(goalBonded sdkmath.LegacyDec) error {
+	if goalBonded.IsNil() {
+		return fmt.Errorf("goal bonded cannot be nil: %s", goalBonded)
 	}
-
-	if v.IsNil() {
-		return fmt.Errorf("goal bonded cannot be nil: %s", v)
+	if goalBonded.IsNegative() || goalBonded.IsZero() {
+		return fmt.Errorf("goal bonded must be positive: %s", goalBonded)
 	}
-	if v.IsNegative() || v.IsZero() {
-		return fmt.Errorf("goal bonded must be positive: %s", v)
-	}
-	if v.GT(math.LegacyOneDec()) {
-		return fmt.Errorf("goal bonded too large: %s", v)
+	if goalBonded.GT(sdkmath.LegacyOneDec()) {
+		return fmt.Errorf("goal bonded too large: %s", goalBonded)
 	}
 
 	return nil
 }
 
-func validateBlocksPerYear(i interface{}) error {
-	v, ok := i.(uint64)
-	if !ok {
-		return fmt.Errorf("invalid parameter type: %T", i)
+func validateBlocksPerYear(blocksPerYear uint64) error {
+	if blocksPerYear == 0 {
+		return fmt.Errorf("blocks per year must be positive: %d", blocksPerYear)
 	}
 
-	if v == 0 {
-		return fmt.Errorf("blocks per year must be positive: %d", v)
+	if blocksPerYear > math.MaxInt64 {
+		return fmt.Errorf("blocks per year too large: %d, maximum value is: %d", blocksPerYear, math.MaxInt64)
 	}
 
 	return nil

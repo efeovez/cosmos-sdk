@@ -3,17 +3,10 @@ package main
 import (
 	"context"
 	"os"
-
-	"cosmossdk.io/tools/cosmovisor"
-	cverrors "cosmossdk.io/tools/cosmovisor/errors"
 )
 
 func main() {
-	logger := cosmovisor.NewLogger()
-	ctx := context.WithValue(context.Background(), cosmovisor.LoggerKey, logger)
-
-	if err := rootCmd.ExecuteContext(ctx); err != nil {
-		cverrors.LogErrors(logger, "", err)
+	if err := NewRootCmd().ExecuteContext(context.Background()); err != nil {
 		os.Exit(1)
 	}
 }

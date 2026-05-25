@@ -3,10 +3,11 @@ package keeper
 import (
 	"bytes"
 
-	"github.com/cosmos/cosmos-sdk/internal/conv"
+	"cosmossdk.io/x/nft"
+	"cosmossdk.io/x/nft/internal/conv"
+
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/address"
-	"github.com/cosmos/cosmos-sdk/x/nft"
 )
 
 var (
@@ -86,7 +87,7 @@ func parseNftOfClassByOwnerStoreKey(key []byte) (classID, nftID string) {
 	}
 	classID = conv.UnsafeBytesToStr(ret[0])
 	nftID = string(ret[1])
-	return
+	return classID, nftID
 }
 
 // ownerStoreKey returns the byte representation of the nft owner

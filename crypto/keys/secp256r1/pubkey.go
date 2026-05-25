@@ -3,7 +3,7 @@ package secp256r1
 import (
 	"encoding/base64"
 
-	tmcrypto "github.com/cometbft/cometbft/crypto"
+	cmtcrypto "github.com/cometbft/cometbft/crypto"
 	"github.com/cosmos/gogoproto/proto"
 
 	ecdsa "github.com/cosmos/cosmos-sdk/crypto/keys/internal/ecdsa"
@@ -47,7 +47,7 @@ func (m *PubKey) Equals(other cryptotypes.PubKey) bool {
 }
 
 // Address implements SDK PubKey interface.
-func (m *PubKey) Address() tmcrypto.Address {
+func (m *PubKey) Address() cmtcrypto.Address {
 	return m.Key.Address(proto.MessageName(m))
 }
 
@@ -57,7 +57,7 @@ func (m *PubKey) Type() string {
 }
 
 // VerifySignature implements SDK PubKey interface.
-func (m *PubKey) VerifySignature(msg []byte, sig []byte) bool {
+func (m *PubKey) VerifySignature(msg, sig []byte) bool {
 	return m.Key.VerifySignature(msg, sig)
 }
 
@@ -67,12 +67,12 @@ type ecdsaPK struct {
 
 // Marshal implements customProtobufType.
 func (pk ecdsaPK) Marshal() ([]byte, error) {
-	return pk.PubKey.Bytes(), nil
+	return pk.Bytes(), nil
 }
 
 // MarshalJSON implements customProtobufType.
 func (pk ecdsaPK) MarshalJSON() ([]byte, error) {
-	b64 := base64.StdEncoding.EncodeToString(pk.PubKey.Bytes())
+	b64 := base64.StdEncoding.EncodeToString(pk.Bytes())
 	return []byte("\"" + b64 + "\""), nil
 }
 

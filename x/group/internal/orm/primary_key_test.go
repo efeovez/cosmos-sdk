@@ -3,15 +3,16 @@ package orm
 import (
 	"testing"
 
-	"github.com/cosmos/cosmos-sdk/codec"
-	"github.com/cosmos/cosmos-sdk/codec/types"
-	sdk "github.com/cosmos/cosmos-sdk/types"
-	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
-	"github.com/cosmos/cosmos-sdk/x/group/errors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	errorsmod "cosmossdk.io/errors"
+	storetypes "cosmossdk.io/store/types"
+
+	"github.com/cosmos/cosmos-sdk/codec"
+	"github.com/cosmos/cosmos-sdk/codec/types"
 	"github.com/cosmos/cosmos-sdk/testutil/testdata"
+	"github.com/cosmos/cosmos-sdk/x/group/errors"
 )
 
 func TestPrimaryKeyTablePrefixScan(t *testing.T) {
@@ -22,7 +23,7 @@ func TestPrimaryKeyTablePrefixScan(t *testing.T) {
 	require.NoError(t, err)
 
 	ctx := NewMockContext()
-	store := ctx.KVStore(sdk.NewKVStoreKey("test"))
+	store := ctx.KVStore(storetypes.NewKVStoreKey("test"))
 
 	metadata := []byte("metadata")
 	t1 := testdata.TableModel{
@@ -48,8 +49,8 @@ func TestPrimaryKeyTablePrefixScan(t *testing.T) {
 		start, end []byte
 		expResult  []testdata.TableModel
 		expRowIDs  []RowID
-		expError   *sdkerrors.Error
-		method     func(store sdk.KVStore, start, end []byte) (Iterator, error)
+		expError   *errorsmod.Error
+		method     func(store storetypes.KVStore, start, end []byte) (Iterator, error)
 	}{
 		"exact match with a single result": {
 			start:     EncodeSequence(1), // == PrimaryKey(&t1)
@@ -207,7 +208,7 @@ func TestContains(t *testing.T) {
 	cdc := codec.NewProtoCodec(interfaceRegistry)
 
 	ctx := NewMockContext()
-	store := ctx.KVStore(sdk.NewKVStoreKey("test"))
+	store := ctx.KVStore(storetypes.NewKVStoreKey("test"))
 
 	tb, err := NewPrimaryKeyTable(PrimaryKeyTablePrefix, &testdata.TableModel{}, cdc)
 	require.NoError(t, err)

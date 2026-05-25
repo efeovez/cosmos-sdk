@@ -6,6 +6,7 @@ import (
 	authmodulev1 "cosmossdk.io/api/cosmos/auth/module/v1"
 	authzmodulev1 "cosmossdk.io/api/cosmos/authz/module/v1"
 	bankmodulev1 "cosmossdk.io/api/cosmos/bank/module/v1"
+	circuitmodulev1 "cosmossdk.io/api/cosmos/circuit/module/v1"
 	consensusmodulev1 "cosmossdk.io/api/cosmos/consensus/module/v1"
 	distrmodulev1 "cosmossdk.io/api/cosmos/distribution/module/v1"
 	evidencemodulev1 "cosmossdk.io/api/cosmos/evidence/module/v1"
@@ -16,17 +17,21 @@ import (
 	mintmodulev1 "cosmossdk.io/api/cosmos/mint/module/v1"
 	nftmodulev1 "cosmossdk.io/api/cosmos/nft/module/v1"
 	paramsmodulev1 "cosmossdk.io/api/cosmos/params/module/v1"
+	protocolpoolmodulev1 "cosmossdk.io/api/cosmos/protocolpool/module/v1"
 	slashingmodulev1 "cosmossdk.io/api/cosmos/slashing/module/v1"
 	stakingmodulev1 "cosmossdk.io/api/cosmos/staking/module/v1"
 	txconfigv1 "cosmossdk.io/api/cosmos/tx/config/v1"
 	vestingmodulev1 "cosmossdk.io/api/cosmos/vesting/module/v1"
 	"cosmossdk.io/core/appconfig"
 	"cosmossdk.io/depinject"
+
+	protocolpooltypes "github.com/cosmos/cosmos-sdk/x/protocolpool/types"
 )
 
 // Config should never need to be instantiated manually and is solely used for ModuleOption.
 type Config struct {
 	ModuleConfigs      map[string]*appv1alpha1.ModuleConfig
+	PreBlockersOrder   []string
 	BeginBlockersOrder []string
 	EndBlockersOrder   []string
 	InitGenesisOrder   []string
@@ -36,8 +41,10 @@ type Config struct {
 func defaultConfig() *Config {
 	return &Config{
 		ModuleConfigs: make(map[string]*appv1alpha1.ModuleConfig),
-		BeginBlockersOrder: []string{
+		PreBlockersOrder: []string{
 			"upgrade",
+		},
+		BeginBlockersOrder: []string{
 			"mint",
 			"distribution",
 			"slashing",
@@ -46,7 +53,6 @@ func defaultConfig() *Config {
 			"auth",
 			"bank",
 			"gov",
-			"crisis",
 			"genutil",
 			"authz",
 			"feegrant",
@@ -55,9 +61,10 @@ func defaultConfig() *Config {
 			"params",
 			"consensus",
 			"vesting",
+			"circuit",
+			"protocolpool",
 		},
 		EndBlockersOrder: []string{
-			"crisis",
 			"gov",
 			"staking",
 			"auth",
@@ -75,6 +82,8 @@ func defaultConfig() *Config {
 			"consensus",
 			"upgrade",
 			"vesting",
+			"circuit",
+			"protocolpool",
 		},
 		InitGenesisOrder: []string{
 			"auth",
@@ -84,7 +93,6 @@ func defaultConfig() *Config {
 			"slashing",
 			"gov",
 			"mint",
-			"crisis",
 			"genutil",
 			"evidence",
 			"authz",
@@ -95,12 +103,20 @@ func defaultConfig() *Config {
 			"consensus",
 			"upgrade",
 			"vesting",
+			"circuit",
+			"protocolpool",
 		},
 		setInitGenesis: true,
 	}
 }
 
 type ModuleOption func(config *Config)
+
+func WithCustomPreBlockersOrder(preBlockOrder ...string) ModuleOption {
+	return func(config *Config) {
+		config.PreBlockersOrder = preBlockOrder
+	}
+}
 
 func WithCustomBeginBlockersOrder(beginBlockOrder ...string) ModuleOption {
 	return func(config *Config) {
@@ -143,6 +159,8 @@ func AuthModule() ModuleOption {
 					{Account: "not_bonded_tokens_pool", Permissions: []string{"burner", "staking"}},
 					{Account: "gov", Permissions: []string{"burner"}},
 					{Account: "nft"},
+					{Account: protocolpooltypes.ModuleName},
+					{Account: protocolpooltypes.ProtocolPoolEscrowAccount},
 				},
 			}),
 		}
@@ -290,6 +308,24 @@ func NFTModule() ModuleOption {
 	}
 }
 
+func CircuitModule() ModuleOption {
+	return func(config *Config) {
+		config.ModuleConfigs["circuit"] = &appv1alpha1.ModuleConfig{
+			Name:   "circuit",
+			Config: appconfig.WrapAny(&circuitmodulev1.Module{}),
+		}
+	}
+}
+
+func ProtocolPoolModule() ModuleOption {
+	return func(config *Config) {
+		config.ModuleConfigs[protocolpooltypes.ModuleName] = &appv1alpha1.ModuleConfig{
+			Name:   protocolpooltypes.ModuleName,
+			Config: appconfig.WrapAny(&protocolpoolmodulev1.Module{}),
+		}
+	}
+}
+
 func OmitInitGenesis() ModuleOption {
 	return func(config *Config) {
 		config.setInitGenesis = false
@@ -302,10 +338,17 @@ func NewAppConfig(opts ...ModuleOption) depinject.Config {
 		opt(cfg)
 	}
 
+	preBlockers := make([]string, 0)
 	beginBlockers := make([]string, 0)
 	endBlockers := make([]string, 0)
 	initGenesis := make([]string, 0)
 	overrides := make([]*runtimev1alpha1.StoreKeyConfig, 0)
+
+	for _, s := range cfg.PreBlockersOrder {
+		if _, ok := cfg.ModuleConfigs[s]; ok {
+			preBlockers = append(preBlockers, s)
+		}
+	}
 
 	for _, s := range cfg.BeginBlockersOrder {
 		if _, ok := cfg.ModuleConfigs[s]; ok {
@@ -331,6 +374,7 @@ func NewAppConfig(opts ...ModuleOption) depinject.Config {
 
 	runtimeConfig := &runtimev1alpha1.Module{
 		AppName:           "TestApp",
+		PreBlockers:       preBlockers,
 		BeginBlockers:     beginBlockers,
 		EndBlockers:       endBlockers,
 		OverrideStoreKeys: overrides,

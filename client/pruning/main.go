@@ -2,32 +2,22 @@ package pruning
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 
+	dbm "github.com/cosmos/cosmos-db"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
-	dbm "github.com/cometbft/cometbft-db"
-	"github.com/cometbft/cometbft/libs/log"
+	"cosmossdk.io/log"
+	pruningtypes "cosmossdk.io/store/pruning/types"
+	"cosmossdk.io/store/rootmulti"
+
 	"github.com/cosmos/cosmos-sdk/client/flags"
 	"github.com/cosmos/cosmos-sdk/server"
 	servertypes "github.com/cosmos/cosmos-sdk/server/types"
-	pruningtypes "github.com/cosmos/cosmos-sdk/store/pruning/types"
-	"github.com/cosmos/cosmos-sdk/store/rootmulti"
 )
 
 const FlagAppDBBackend = "app-db-backend"
-
-// PruningCmd prunes the sdk root multi store history versions based on the pruning options
-// specified by command flags.
-// Deprecated: Use Cmd instead.
-func PruningCmd(appCreator servertypes.AppCreator) *cobra.Command {
-	cmd := Cmd(appCreator, "")
-	cmd.Flags().String(server.FlagPruning, pruningtypes.PruningOptionDefault, "Pruning strategy (default|nothing|everything|custom)")
-
-	return cmd
-}
 
 // Cmd prunes the sdk root multi store history versions based on the pruning options
 // specified by command flags.
@@ -54,10 +44,13 @@ Supported app-db-backend types include 'goleveldb', 'rocksdb', 'pebbledb'.`,
 				return err
 			}
 
+			// force sync pruning so that the command will wait for the pruning to finish before returning.
+			vp.Set(server.FlagIAVLSyncPruning, true)
+
 			// use the first argument if present to set the pruning method
 			if len(args) > 0 {
 				vp.Set(server.FlagPruning, args[0])
-			} else if vp.GetString(server.FlagPruning) == "" { // this differs from orignal https://github.com/cosmos/cosmos-sdk/pull/16856 for compatibility
+			} else {
 				vp.Set(server.FlagPruning, pruningtypes.PruningOptionDefault)
 			}
 			pruningOptions, err := server.GetPruningOptionsFromFlags(vp)
@@ -65,9 +58,10 @@ Supported app-db-backend types include 'goleveldb', 'rocksdb', 'pebbledb'.`,
 				return err
 			}
 
-			cmd.Printf("get pruning options from command flags, strategy: %v, keep-recent: %v\n",
+			cmd.Printf("get pruning options from command flags, strategy: %v, keep-recent: %d, interval: %d\n",
 				pruningOptions.Strategy,
 				pruningOptions.KeepRecent,
+				pruningOptions.Interval,
 			)
 
 			home := vp.GetString(flags.FlagHome)
@@ -80,7 +74,10 @@ Supported app-db-backend types include 'goleveldb', 'rocksdb', 'pebbledb'.`,
 				return err
 			}
 
-			logger := log.NewTMLogger(log.NewSyncWriter(os.Stdout))
+			// in our test, it's important to close db explicitly for pebbledb to write to disk.
+			defer db.Close()
+
+			logger := log.NewLogger(cmd.OutOrStdout())
 			app := appCreator(logger, db, nil, vp)
 			cms := app.CommitMultiStore()
 
@@ -94,19 +91,11 @@ Supported app-db-backend types include 'goleveldb', 'rocksdb', 'pebbledb'.`,
 				return fmt.Errorf("the database has no valid heights to prune, the latest height: %v", latestHeight)
 			}
 
-			var pruningHeights []int64
-			for height := int64(1); height < latestHeight; height++ {
-				if height < latestHeight-int64(pruningOptions.KeepRecent) {
-					pruningHeights = append(pruningHeights, height)
-				}
-			}
-			if len(pruningHeights) == 0 {
-				cmd.Println("no heights to prune")
-				return nil
-			}
-			cmd.Printf("pruning heights start from %v, end at %v\n", pruningHeights[0], pruningHeights[len(pruningHeights)-1])
+			pruningHeight := latestHeight - int64(pruningOptions.KeepRecent)
+			cmd.Printf("pruning heights up to %v\n", pruningHeight)
 
-			if err = rootMultiStore.PruneStores(false, pruningHeights); err != nil {
+			err = rootMultiStore.PruneStores(pruningHeight)
+			if err != nil {
 				return err
 			}
 
